@@ -9,9 +9,10 @@ module.exports=async(req,res)=>{
   if(req.method!=='POST')return res.status(405).json({erreur:'Méthode non permise.'});
   const{u,m,b}=typeof req.body==='string'?JSON.parse(req.body):(req.body||{});
   for(let i=0;i<15;i++){
-   const{db,v}=await store.load(),core=makeCore(db,()=>{},S);core.norm();
-   const lv={};db.chauffeurs.forEach(c=>{lv[c.id]=c.licv});
+   const{db,v}=await store.load(false),core=makeCore(db,()=>{},S);core.norm();
+   let lv={};db.chauffeurs.forEach(c=>{lv[c.id]=c.licv});
    let result;try{result=await core.api(u,m||'POST',b)}catch(e){return res.status(400).json({erreur:e.message})}
+   if(u==='restore')lv={};   // restauration : on réécrit tous les scans
    if(await store.save(db,v,lv)){
     const lite=JSON.parse(JSON.stringify(db,(k,x)=>k=='licence'?undefined:x));
     return res.status(200).json({result,db:lite,v:v+1})}
