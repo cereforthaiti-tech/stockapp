@@ -29,3 +29,7 @@ begin
 end $$;
 revoke all on function public.save_state(bigint, jsonb) from public, anon, authenticated;
 grant execute on function public.save_state(bigint, jsonb) to service_role;
+
+-- Rechargement du cache de l'API + vérification (doit afficher les 2 noms de tables)
+notify pgrst, 'reload schema';
+select to_regclass('public.app_state') as app_state, to_regclass('public.app_licences') as app_licences;

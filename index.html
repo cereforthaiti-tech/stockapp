@@ -21,6 +21,12 @@ main{padding:18px 28px 40px;max-width:1320px}
 button{background:linear-gradient(180deg,var(--g),var(--gd));color:#fff;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;margin:2px;font:inherit;font-weight:600;box-shadow:0 2px 6px #0f2a1c40;transition:transform .12s,box-shadow .12s,filter .12s}
 button:hover{transform:translateY(-1px);box-shadow:0 6px 14px #0f2a1c40;filter:brightness(1.08)}button:active{transform:none}
 button.alt{background:linear-gradient(180deg,var(--au),var(--aud));color:#1d2b24}
+label.btn{display:inline-block;background:linear-gradient(180deg,var(--g),var(--gd));color:#fff;border-radius:10px;padding:9px 16px;cursor:pointer;margin:2px;font-weight:600;box-shadow:0 2px 6px #0f2a1c40}label.btn.alt{background:linear-gradient(180deg,var(--au),var(--aud));color:#1d2b24}.lic{margin:8px 0}
+#cam{position:fixed;inset:0;background:#000;z-index:100;display:flex;flex-direction:column}
+#cam video{flex:1;width:100%;min-height:0;object-fit:cover;background:#000}
+.cframe{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:88vw;max-width:640px;aspect-ratio:3.5/2;border:3px solid var(--au);border-radius:12px;box-shadow:0 0 0 100vmax #0008;pointer-events:none}
+.chint{position:absolute;top:16px;left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 4px #000;z-index:2}
+.cbar{display:flex;gap:10px;justify-content:center;padding:14px;background:#000;flex:none}
 td button{padding:5px 11px;font-size:12px;background:var(--aul);color:var(--aud);border:1px solid var(--au);box-shadow:none}td button:hover{background:var(--au);color:#1d2b24;box-shadow:none}
 .card{background:#fff;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:var(--sh);border:1px solid #0000000d;overflow-x:auto;animation:rise .35s ease both}
 .card h3{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:16px;color:var(--gd)}.card h3:before{content:"";width:5px;height:18px;border-radius:3px;background:var(--au)}
@@ -392,19 +398,41 @@ const ENT={depots:['Dépôts',[['nom','Nom']]],divisions:['Divisions',[['nom','N
  chauffeurs:['Chauffeurs',[['nom','Nom'],['nif','NIF'],['plaque','Plaque'],['telephone','Téléphone']]],produits:['Produits',[['nom','Nom du produit']]]};
 const entCard=t=>card(ENT[t][0],ENT[t][1].map(([k,p])=>`<input id="e_${t}_${k}" placeholder="${p}">`).join('')
  +(t=='produits'?`<select id="pd" onchange="refE('produits')">${opt(DV)}</select>`:'')
- +(t=='chauffeurs'?'<label> Scan du permis : <input type="file" id="e_chauffeurs_lic" accept="image/*"></label>':'')
+ +(t=='chauffeurs'?'<div class="lic"><b>Scan du permis :</b> <button class="alt" onclick="openCam()">📷 Caméra (cadre guide)</button> <label class="btn">📱 Appareil photo<input type="file" id="e_chauffeurs_cam" accept="image/*" capture="environment" hidden onchange="licPrev(this)"></label> <label class="btn">🖼 Galerie<input type="file" id="e_chauffeurs_lic" accept="image/*" hidden onchange="licPrev(this)"></label> <img id="lic_prev" alt="" style="height:64px;display:none;border-radius:8px;border:1px solid #ccc;vertical-align:middle"></div>':'')
  +`<button id="sv_${t}" onclick="saveE('${t}')">Ajouter</button> <button id="cn_${t}" onclick="cancelE('${t}')" style="display:none">Annuler la modification</button><div id="l_${t}"></div>`);
+function licPrev(i){const f=i.files[0];if(!f)return;CAMDATA=null;['e_chauffeurs_cam','e_chauffeurs_lic'].forEach(id=>{if(id!=i.id)$('#'+id).value=''});const p=$('#lic_prev');p.src=URL.createObjectURL(f);p.style.display=''}
+let CAMDATA=null,CAMSTREAM=null,CAMFACE='environment';
+const camHTML=`<div id="cam" hidden><video id="camv" autoplay playsinline muted></video><div class="chint">Placez le permis dans le cadre doré</div><div class="cframe"></div><div class="cbar"><button class="alt" onclick="camSnap()">📸 Capturer</button><button onclick="camFlip()">🔄 Caméra</button><button onclick="camClose()">✕ Fermer</button></div></div>`;
+async function camStart(){camStop();
+ CAMSTREAM=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:CAMFACE},width:{ideal:1920},height:{ideal:1080}}});
+ const v=$('#camv');v.srcObject=CAMSTREAM;try{await v.play()}catch(e){}}
+function camStop(){if(CAMSTREAM){CAMSTREAM.getTracks().forEach(t=>t.stop());CAMSTREAM=null}}
+function camClose(){camStop();const c=$('#cam');if(c)c.hidden=true}
+async function openCam(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg("Caméra intégrée indisponible : ouvrez l'application avec son lien https (pas comme un fichier). Sinon utilisez « Appareil photo » ou « Galerie ».",1);return}
+ if(!$('#cam'))document.body.insertAdjacentHTML('beforeend',camHTML);
+ $('#cam').hidden=false;
+ try{await camStart()}catch(e){camClose();msg(e.name=='NotAllowedError'?"Caméra refusée : autorisez-la (icône à gauche de l'adresse > Autorisations > Caméra) puis réessayez.":e.name=='NotFoundError'?"Aucune caméra trouvée sur cet appareil.":"Impossible d'ouvrir la caméra : "+e.message,1)}}
+const camFlip=async()=>{CAMFACE=CAMFACE=='environment'?'user':'environment';try{await camStart()}catch(e){msg(e.message,1)}};
+// zone du cadre (en pixels écran) -> zone correspondante dans l'image de la caméra (affichée en "cover")
+function cropRect(iw,ih,vw,vh,f){const s=Math.max(vw/iw,vh/ih),ox=(iw*s-vw)/2,oy=(ih*s-vh)/2;return{sx:(f.x+ox)/s,sy:(f.y+oy)/s,sw:f.w/s,sh:f.h/s}}
+function snapFrame(src,iw,ih,vr,fr){const c=cropRect(iw,ih,vr.width,vr.height,{x:fr.left-vr.left,y:fr.top-vr.top,w:fr.width,h:fr.height}),k=Math.min(1,1100/c.sw),cv=document.createElement('canvas');
+ cv.width=Math.round(c.sw*k);cv.height=Math.round(c.sh*k);cv.getContext('2d').drawImage(src,c.sx,c.sy,c.sw,c.sh,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.85)}
+function camSnap(){const v=$('#camv');if(!v.videoWidth){msg("La caméra démarre encore, réessayez dans une seconde.",1);return}
+ CAMDATA=snapFrame(v,v.videoWidth,v.videoHeight,v.getBoundingClientRect(),document.querySelector('.cframe').getBoundingClientRect());
+ const p=$('#lic_prev');p.src=CAMDATA;p.style.display='';['e_chauffeurs_cam','e_chauffeurs_lic'].forEach(id=>{$('#'+id).value=''});camClose();
+ msg("Photo du permis prise (cadre 3,5 × 2). Cliquez sur « Ajouter » (ou « Enregistrer la modification ») pour la sauvegarder.")}
 async function refE(t){const a=await api(t+(t=='produits'?'?division='+$('#pd').value:''));
  const btn=x=>`<button onclick="editE('${t}',${x.id})">Modifier</button>`;
  $('#l_'+t).innerHTML=(t=='produits'?`<p>${a.length}/300 produit(s)</p>`:'')+(t=='chauffeurs'
   ?table(['Nom','NIF','Plaque','Téléphone','Permis',''],a.map(x=>[x.nom,x.nif,x.plaque,x.telephone,x.licence?`<img src="${x.licence}" style="height:40px;cursor:zoom-in" onclick="viewImg(this.src)">`:'—',btn(x)]))
   :table(['Nom',''],a.map(x=>[x.nom,btn(x)])))}
 async function editE(t,id){const x=(await api(t)).find(y=>y.id==id);ENT[t][1].forEach(([k])=>$('#e_'+t+'_'+k).value=x[k]);
- if(t=='produits')$('#pd').value=x.division_id;EE[t]=id;$('#sv_'+t).textContent='Enregistrer la modification';$('#cn_'+t).style.display='';$('#e_'+t+'_nom').focus()}
-function cancelE(t){ENT[t][1].forEach(([k])=>$('#e_'+t+'_'+k).value='');if(t=='chauffeurs')$('#e_chauffeurs_lic').value='';EE[t]=0;$('#sv_'+t).textContent='Ajouter';$('#cn_'+t).style.display='none'}
+ if(t=='produits')$('#pd').value=x.division_id;if(t=='chauffeurs'){const p=$('#lic_prev');if(x.licence){p.src=x.licence;p.style.display=''}else p.style.display='none'}EE[t]=id;$('#sv_'+t).textContent='Enregistrer la modification';$('#cn_'+t).style.display='';$('#e_'+t+'_nom').focus()}
+function cancelE(t){ENT[t][1].forEach(([k])=>$('#e_'+t+'_'+k).value='');if(t=='chauffeurs'){$('#e_chauffeurs_lic').value='';$('#e_chauffeurs_cam').value='';$('#lic_prev').style.display='none';CAMDATA=null}EE[t]=0;$('#sv_'+t).textContent='Ajouter';$('#cn_'+t).style.display='none'}
 const saveE=t=>run(async()=>{const id=EE[t],b={};ENT[t][1].forEach(([k])=>b[k]=$('#e_'+t+'_'+k).value);
  if(t=='produits')b.division_id=+$('#pd').value;
- if(t=='chauffeurs'){const f=$('#e_chauffeurs_lic').files[0];if(f)b.licence=await imgData(f)}
+ if(t=='chauffeurs'){const f=$('#e_chauffeurs_cam').files[0]||$('#e_chauffeurs_lic').files[0];if(CAMDATA)b.licence=CAMDATA;else if(f)b.licence=await imgData(f)}
  await api(t+(id?'/'+id:''),id?'PUT':'POST',b);cancelE(t);
  if(t=='divisions'){DV=await api('divisions');const v=$('#pd').value;$('#pd').innerHTML=opt(DV);$('#pd').value=v}
  await refE(t);if(t=='divisions')await refE('produits')},EE[t]?'Modification enregistrée.':'Ajouté.');

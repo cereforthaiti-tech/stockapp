@@ -40,6 +40,7 @@ Nan nouvo sit la: **Données de base -> Restaurer une sauvegarde** (chwazi fichy
 - **« Base de données non configurée »** -> etap 6 + 7.
 - **« APP_PASSWORD n'est pas configuré »** -> etap 6 + 7.
 - **« Supabase injoignable »** -> pwojè Supabase a ka an pòz (gade anba) oswa `SUPABASE_URL` pa bon.
+- **Kamera pa louvri** -> aplikasyon an dwe louvri ak lyen https Vercel la, epi aksepte pèmisyon kamera a nan navigatè a (ikòn bò adrès la > Autorisations > Caméra).
 - **404** -> `index.html` pa nan rasin depo a.
 - **« Ouvrez l'application depuis son adresse web »** -> ou louvri fichye a dirèkteman; itilize lyen Vercel la.
 
